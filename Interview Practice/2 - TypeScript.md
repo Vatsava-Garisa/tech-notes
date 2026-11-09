@@ -1,3 +1,340 @@
+# Chapter 2 — TypeScript: Fundamentals to Advanced
+
+> TypeScript is a **compile-time-only** layer. Types are **erased**; nothing in `type`/`interface` exists at runtime. Every question about "validating input" is therefore a _runtime_ problem that needs a runtime tool (Zod, Valibot, TypeBox, JSON Schema, class-validator).
+
+## 2.1 Static Typing, Type Inference, Type Annotations
+
+### 🔥 Q1. What does TypeScript give you over JavaScript, and when do you annotate vs infer?
+
+**Answer** TS adds a **static, structural type system** on top of JS: errors are caught at compile time, refactoring is safe, editors get precise IntelliSense, and types act as living documentation. TS performs **inference** from initializers, return statements and context (contextual typing), so you annotate at **boundaries** and let inference work inside.
+
+|Annotate|Let TS infer|
+|---|---|
+|Public function parameters and exported function return types (stable API, faster compile, prevents accidental return-type changes)|Local variables initialized with a value|
+|Empty arrays/objects `const xs: User[] = []`|Callback parameters (`arr.map(x => ...)`)|
+|Class members, interface contracts|Return types of private/internal helpers|
+|When you want to _widen_ or _narrow_ deliberately|Generic type arguments in most calls|
+
+```ts
+const n = 5;                    // type: 5 (literal, because const)
+let m = 5;                      // type: number (widened because let)
+const user = { id: 1, tags: ['a'] };   // { id: number; tags: string[] }
+const cfg = { mode: 'dark' } as const; // { readonly mode: 'dark' }: literal preservation
+
+// satisfies (TS 4.9): validate against a type WITHOUT widening
+type Routes = Record<string, { path: string; auth: boolean }>;
+const routes = {
+  home: { path: '/', auth: false },
+  admin: { path: '/admin', auth: true },
+} satisfies Routes;
+routes.home.path;   // still typed precisely; typos in keys/values are still caught
+```
+
+**Follow-up Questions**
+
+- `as const` vs `readonly` vs `Object.freeze`? (`as const` = compile-time literal + readonly; `Object.freeze` = runtime shallow freeze; they are complementary.)
+- Explain **type widening**/**narrowing**.
+
+---
+
+## 2.2 `type` vs `interface`
+
+### 🔥 Q2. `type` vs `interface`: when to use which?
+
+|Feature|`interface`|`type` alias|
+|---|---|---|
+|Object shapes|✅|✅|
+|Unions, tuples, primitives, mapped/conditional types|❌|✅|
+|**Declaration merging** (same name declared twice merges)|✅|❌ (error: duplicate identifier)|
+|Extension|`extends` (error messages are clearer; checked for compatibility)|`&` intersection (conflicting props become `never`)|
+|`implements` by class|✅|✅ (if it's an object type)|
+|Performance on large hierarchies|Slightly better caching|Fine|
+
+```ts
+interface Repository<T> { findById(id: string): Promise<T | null>; }
+
+// Declaration merging: the reason library authors use interfaces
+declare global {
+  namespace Express {
+    interface Request { user?: { id: string; roles: string[] } }
+  }
+}
+
+type Id = string | number;                // unions need `type`
+type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string };
+```
+
+**Senior-Level Perspective** Common guidance: use `interface` for public, extendable object contracts (and when merging is desired), `type` for everything else (unions, utilities, function types). Consistency within a codebase beats dogma. Intersections with conflicting property types silently produce `never` properties; `interface extends` reports an error immediately.
+
+---
+
+## 2.3 Union Types, Intersection Types, Discriminated Unions
+
+### 🔥 Q3. Union vs intersection, and what is a discriminated union?
+
+**Answer**
+
+- **Union** `A | B`: a value is _either_; you can only access members common to all until you narrow.
+- **Intersection** `A & B`: a value has _all_ members of both (combining object types).
+- **Discriminated (tagged) union**: a union of object types sharing a **literal-typed discriminant property**. Checking that property lets TS narrow to the exact member. This is the idiomatic way to model state machines, API results, events and commands.
+
+```ts
+type PaymentEvent =
+  | { type: 'payment.succeeded'; paymentId: string; amount: number }
+  | { type: 'payment.failed'; paymentId: string; reason: string }
+  | { type: 'payment.refunded'; paymentId: string; refundId: string };
+
+function handle(e: PaymentEvent): string {
+  switch (e.type) {
+    case 'payment.succeeded': return `ok ${e.amount}`;
+    case 'payment.failed':    return `fail ${e.reason}`;
+    case 'payment.refunded':  return `refund ${e.refundId}`;
+    default: {
+      const _exhaustive: never = e;              // compile error if a new variant is added but not handled
+      throw new Error(`Unhandled event ${JSON.stringify(_exhaustive)}`);
+    }
+  }
+}
+```
+
+**Real-World Use Case** Message handlers for Kafka/SQS events, `Result<T, E>` return types (instead of exceptions for expected failures), reducer actions, WebSocket protocol messages, polymorphic API payloads.
+
+**Follow-up Questions**
+
+- How do you make `switch` exhaustive? (`never` assignment trick or `satisfies never`.)
+- What does `{a: string} & {a: number}` produce? (`a: never`, effectively an unusable object type.)
+
+---
+
+## 2.4 Generics and Generic Constraints
+
+### 🔥 Q4. What are generics and constraints? Why not just use `any`?
+
+**Answer** Generics let you write code parameterized by _types_, preserving the relationship between input and output types. `any` throws type information away; generics **retain** it.
+
+```ts
+// Preserves relationship: T in → T out
+function first<T>(xs: readonly T[]): T | undefined { return xs[0]; }
+
+// Constraint: T must have an id
+function indexBy<T extends { id: string }>(items: T[]): Map<string, T> {
+  return new Map(items.map(i => [i.id, i]));
+}
+
+// Constraint using keyof: K must be a key of T
+function pluck<T, K extends keyof T>(items: T[], key: K): T[K][] {
+  return items.map(i => i[key]);
+}
+const names = pluck([{ name: 'a', age: 3 }], 'name');   // string[]
+
+// Defaults
+interface Page<T, Cursor = string> { items: T[]; next: Cursor | null }
+
+// Generic repository: reusable, type-safe data layer
+interface Entity { id: string }
+class InMemoryRepo<T extends Entity> {
+  private store = new Map<string, T>();
+  save(e: T): T { this.store.set(e.id, e); return e; }
+  get(id: string): T | undefined { return this.store.get(id); }
+}
+```
+
+**Common mistakes**
+
+- Unused type parameters (`function f<T>(): void`): no benefit.
+- Over-constraining or making APIs where callers must pass explicit type arguments (the inference should do it).
+- Using `T extends any` hoping it means "anything": use `unknown`.
+
+---
+
+## 2.5 Utility Types
+
+### 🔥 Q5. Name and use the built-in utility types.
+
+|Utility|Effect|Example use|
+|---|---|---|
+|`Partial<T>`|all props optional|PATCH body, update DTO|
+|`Required<T>`|all props required|after applying defaults|
+|`Readonly<T>`|all props readonly|immutable config|
+|`Pick<T, K>`|keep only keys `K`|public user projection|
+|`Omit<T, K>`|remove keys `K`|create DTO without `id`, `createdAt`|
+|`Record<K, V>`|object with keys `K` and values `V`|lookup tables, handler maps|
+|`Exclude<U, X>` / `Extract<U, X>`|filter union members|remove `null` / keep strings|
+|`NonNullable<T>`|remove `null`/`undefined`||
+|`ReturnType<F>` / `Parameters<F>` / `ConstructorParameters<C>` / `InstanceType<C>`|derive from functions/classes|wrap/decorate functions|
+|`Awaited<T>`|unwrap promises recursively|typing `await` results|
+|`NoInfer<T>` (5.4)|block inference at a site||
+|`ThisType<T>`, `Uppercase/Lowercase/Capitalize/Uncapitalize`||string manipulation types|
+
+```ts
+interface User { id: string; email: string; passwordHash: string; createdAt: Date; role: 'admin' | 'user' }
+
+type CreateUserDto = Omit<User, 'id' | 'createdAt' | 'passwordHash'> & { password: string };
+type UpdateUserDto = Partial<Pick<User, 'email' | 'role'>>;
+type PublicUser = Omit<User, 'passwordHash'>;
+
+type Handlers = Record<User['role'], (u: User) => void>;
+
+type UserRepoResult = Awaited<ReturnType<typeof userRepo.findById>>;   // User | null
+```
+
+**Gotcha:** `Omit<A | B, 'x'>` is **not distributive** (collapses union members into common keys). Write a distributive omit when needed:
+
+```ts
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+```
+
+---
+
+## 2.6 Conditional Types, Mapped Types, `keyof`, `typeof`, `infer`, Template Literal Types
+
+### 🔥 Q6. Explain conditional types, mapped types and `infer` with practical examples.
+
+**Answer & Code**
+
+```ts
+// keyof / typeof / indexed access
+const defaults = { port: 3000, host: 'localhost' };
+type Defaults = typeof defaults;                 // { port: number; host: string }
+type DefaultKey = keyof Defaults;                // 'port' | 'host'
+type PortType = Defaults['port'];                // number
+
+// Conditional type:  T extends U ? X : Y   (distributes over naked union type parameters)
+type ElementOf<T> = T extends readonly (infer E)[] ? E : never;
+type A = ElementOf<string[]>;                    // string
+type B = ElementOf<string | number[]>;           // never | number → number  (distribution)
+
+// infer: capture a type from a pattern
+type UnwrapPromise<T> = T extends Promise<infer R> ? UnwrapPromise<R> : T;
+type FnReturn<F> = F extends (...args: any[]) => infer R ? R : never;   // ReturnType reimplemented
+
+// Mapped type
+type Nullable<T> = { [K in keyof T]: T[K] | null };
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };         // remove readonly
+type Getters<T> = { [K in keyof T as `get${Capitalize<string & K>}``]: () => T[K] };  // key remapping
+
+type G = Getters<{ name: string; age: number }>;
+// { getName: () => string; getAge: () => number }
+
+// Template literal types: typed event names / route params
+type Resource = 'user' | 'order';
+type EventName = `${Resource}.${'created' | 'updated' | 'deleted'}`;   // 6 combos
+
+type PathParams<P extends string> =
+  P extends `${string}:${infer Param}/${infer Rest}` ? Param | PathParams<`/${Rest}`> :
+  P extends `${string}:${infer Param}` ? Param : never;
+type Params = PathParams<'/users/:userId/orders/:orderId'>;       // 'userId' | 'orderId'
+
+// Preventing distribution: wrap in a tuple
+type IsNever<T> = [T] extends [never] ? true : false;
+```
+
+**Real-World Use Case** Typed event buses (`on<K extends keyof Events>(event: K, cb: (payload: Events[K]) => void)`), typed API clients derived from route tables, ORMs deriving result types from selected columns, typed i18n keys.
+
+**Follow-up Questions**
+
+- What is _distributive_ conditional behavior and how do you turn it off? (naked type parameter distributes over unions; wrap in `[T]`.)
+- Why does recursion depth matter in type-level programming? (compiler limits; "Type instantiation is excessively deep"; complex types slow down compile and IDE.)
+
+**Senior-Level Perspective** Type-level cleverness has a maintenance and compile-time cost. Prefer simple, readable types in application code; reserve advanced types for library/infrastructure layers with good tests (`expectTypeOf`, `tsd`).
+
+---
+
+## 2.7 Type Narrowing and Type Guards
+
+### 🔥 Q7. How does narrowing work? How do you write custom type guards?
+
+**Answer** TS uses **control-flow analysis** to refine a value's type within branches. Narrowing constructs: `typeof`, `instanceof`, `in`, equality, truthiness, discriminant checks, assignment, and user-defined guards.
+
+```ts
+function f(x: string | number | null | Date | string[]) {
+  if (x === null) return;                       // equality
+  if (typeof x === 'string') return x.toUpperCase();   // typeof
+  if (x instanceof Date) return x.getTime();           // instanceof
+  if (Array.isArray(x)) return x.length;               // built-in guard
+  return x.toFixed(2);                                 // number
+}
+
+// User-defined type guard (predicate)
+interface ApiError { code: string; message: string }
+function isApiError(e: unknown): e is ApiError {
+  return typeof e === 'object' && e !== null
+      && typeof (e as Record<string, unknown>).code === 'string'
+      && typeof (e as Record<string, unknown>).message === 'string';
+}
+
+// Assertion function: throws or narrows
+function assertDefined<T>(v: T | null | undefined, msg: string): asserts v is T {
+  if (v == null) throw new Error(msg);
+}
+
+// TS 5.5: inferred type predicates
+const nums = [1, null, 2].filter(x => x !== null);   // number[] in TS 5.5+, (number|null)[] before
+```
+
+**Pitfall:** a type guard is a _promise you make to the compiler_; if the implementation lies, you get runtime bugs without a compile error. For external data use a runtime validator whose output type is inferred (Zod's `z.infer`).
+
+---
+
+## 2.8 `unknown` vs `any` vs `never` vs `void`
+
+### 🔥 Q8. Differences between `unknown`, `any`, `never`, `void`
+
+|Type|Meaning|Assignable **to** it|Assignable **from** it|Use|
+|---|---|---|---|---|
+|`any`|Opt-out of type checking|anything|to anything|Migration escape hatch (avoid)|
+|`unknown`|Type-safe "anything"|anything|only to `unknown`/`any` until narrowed|`catch` variables, JSON input, untrusted data|
+|`never`|No possible value|nothing|to anything|functions that never return/throw, exhaustiveness, impossible branches|
+|`void`|"Return value not meaningful"|`undefined`||function return types (callbacks may return values and still be assignable to `() => void`)|
+
+```ts
+function parse(json: string): unknown { return JSON.parse(json); }
+const data = parse('{"a":1}');
+// data.a;                        // ❌ error: must narrow first
+if (typeof data === 'object' && data && 'a' in data) { /* ok */ }
+
+function fail(msg: string): never { throw new Error(msg); }
+
+try { /* ... */ } catch (e: unknown) {     // with `useUnknownInCatchVariables` (part of strict)
+  if (e instanceof Error) console.error(e.message);
+}
+
+const cb: () => void = () => 42;           // allowed: void return type is a contract for callers to ignore, not for implementers
+```
+
+**Senior-Level Perspective** `any` is contagious: it silently disables checking downstream. Enable `@typescript-eslint/no-explicit-any` and `no-unsafe-*` rules. `JSON.parse` returns `any`: wrap it.
+
+---
+
+## 2.9 Enums vs Union Types
+
+### 🔥 Q9. Should you use `enum`?
+
+|                                               | `enum` (regular)                                         | `const enum`                                            | String literal union | `as const` object  |
+| --------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------- | -------------------- | ------------------ |
+| Runtime artifact                              | Yes (object, IIFE)                                       | Inlined (problems with `isolatedModules`/Babel/esbuild) | None                 | Yes (plain object) |
+| Reverse mapping                               | Numeric only                                             | No                                                      | n/a                  | manual             |
+| Type-safety                                   | Numeric enums accept any number (before TS 5.0 loophole) |                                                         | Strong               | Strong             |
+| Tree-shakeable                                | Poor                                                     | n/a                                                     | ✅                    | ✅                  |
+| Works with Node type-stripping (no transform) | ❌ (needs transformation)                                 | ❌                                                       | ✅                    | ✅                  |
+| Iterate values                                | `Object.values` (watch reverse maps)                     | ❌                                                       | ❌ (needs array)      | ✅                  |
+
+```ts
+// Recommended pattern: runtime values + derived union type
+export const OrderStatus = {
+  Pending: 'pending',
+  Paid: 'paid',
+  Shipped: 'shipped',
+} as const;
+export type OrderStatus = typeof OrderStatus[keyof typeof OrderStatus];   // 'pending' | 'paid' | 'shipped'
+
+Object.values(OrderStatus);    // iterate for validation / dropdowns
+```
+
+**Senior-Level Perspective** Prefer string unions or `as const` objects: they serialize cleanly to JSON/DB, debug well, and need no compiler transform. Numeric enums have reverse mappings that confuse `Object.keys`. The `erasableSyntaxOnly` flag (TS 5.8) bans enums/namespaces/parameter properties to keep code compatible with Node's type stripping.
+
+---
+
 ## 2.10 Function Overloading, Structural Typing, Type Assertions
 
 ### 🔥 Q10. What is structural typing, and how does it differ from nominal typing?

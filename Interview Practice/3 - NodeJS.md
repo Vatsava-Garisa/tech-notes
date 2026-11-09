@@ -121,7 +121,7 @@ class Cache extends EventEmitter {
 
 ### 🔥 Q5. Worker Threads vs Child Processes vs Cluster
 
-||Worker Threads (`node:worker_threads`)|Child Process (`child_process`)|Cluster (`node:cluster`)|
+| |Worker Threads (`node:worker_threads`)|Child Process (`child_process`)|Cluster (`node:cluster`)|
 |---|---|---|---|
 |Isolation|Separate V8 isolate + event loop **in the same process**|**Separate OS process**|Separate processes (forked workers)|
 |Memory|Own heap; can share memory via `SharedArrayBuffer` and transfer `ArrayBuffer`s|Fully separate|Fully separate|
@@ -329,14 +329,13 @@ Custom implementation is in **Chapter 8**.
 
 ---
 
-
 ## 3.7 Error Handling and Unhandled Rejections
 
 ### 🔥 Q9. How should errors be classified and handled in Node.js?
 
 **Answer** Distinguish two classes:
 
-|**Operational errors**|**Programmer errors**|
+| |**Operational errors**|**Programmer errors**|
 |---|---|---|
 |Examples|DB timeout, `ECONNREFUSED`, invalid user input, 3rd-party 503|`TypeError: x is undefined`, wrong argument, logic bug|
 |Strategy|**Handle**: retry, fallback, return 4xx/5xx, log|**Fail fast**: log, crash, restart (state may be corrupt)|
@@ -386,16 +385,16 @@ process.on('uncaughtException', (err, origin) => {
 
 ### 🔥 Q10. What are the main Node.js performance levers and pitfalls?
 
-| Area                  | Technique                                                                                                                                                                                                     |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Event loop health** | Never block: no sync fs/crypto/zip in request path, offload CPU to workers, chunk work. Monitor **event loop delay/lag** (`perf_hooks.monitorEventLoopDelay`) and ELU (`performance.eventLoopUtilization()`). |
-| **I/O concurrency**   | Reuse connections: HTTP keep-alive `Agent` (global agent keeps alive by default since Node 19), DB pools, `undici` for HTTP clients. Bounded concurrency.                                                     |
-| **Serialization**     | Avoid giant `JSON.stringify`; stream NDJSON; schema-based stringifiers; compress responses at the proxy (nginx/CDN), not in Node, if possible.                                                                |
-| **Memory**            | Streams for large data; LRU with caps; avoid retaining request objects; tune `--max-old-space-size`; prefer `Buffer` pooling carefully.                                                                       |
-| **GC pauses**         | Reduce allocation rate in hot paths; large young generation (`--max-semi-space-size`) can lower GC frequency for allocation-heavy services.                                                                   |
-| **Startup**           | Lazy-require heavy modules, snapshot/`node:sea` options, avoid huge dependency trees.                                                                                                                         |
-| **Caching**           | Memoize, HTTP caching, Redis; cache DB prepared statements.                                                                                                                                                   |
-| **Scaling**           | Horizontal replicas > cluster in containers; keep services stateless.                                                                                                                                         |
+|Area|Technique|
+|---|---|
+|**Event loop health**|Never block: no sync fs/crypto/zip in request path, offload CPU to workers, chunk work. Monitor **event loop delay/lag** (`perf_hooks.monitorEventLoopDelay`) and ELU (`performance.eventLoopUtilization()`).|
+|**I/O concurrency**|Reuse connections: HTTP keep-alive `Agent` (global agent keeps alive by default since Node 19), DB pools, `undici` for HTTP clients. Bounded concurrency.|
+|**Serialization**|Avoid giant `JSON.stringify`; stream NDJSON; schema-based stringifiers; compress responses at the proxy (nginx/CDN), not in Node, if possible.|
+|**Memory**|Streams for large data; LRU with caps; avoid retaining request objects; tune `--max-old-space-size`; prefer `Buffer` pooling carefully.|
+|**GC pauses**|Reduce allocation rate in hot paths; large young generation (`--max-semi-space-size`) can lower GC frequency for allocation-heavy services.|
+|**Startup**|Lazy-require heavy modules, snapshot/`node:sea` options, avoid huge dependency trees.|
+|**Caching**|Memoize, HTTP caching, Redis; cache DB prepared statements.|
+|**Scaling**|Horizontal replicas > cluster in containers; keep services stateless.|
 
 ```js
 // Observe event loop health in production

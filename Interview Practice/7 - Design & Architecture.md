@@ -6,7 +6,7 @@
 
 ### 🔥🏗️ Q1. Monolith vs microservices: how do you decide?
 
-||**Monolith**|**Modular Monolith**|**Microservices**|
+| |**Monolith**|**Modular Monolith**|**Microservices**|
 |---|---|---|---|
 |Deployment unit|One|One|Many, independent|
 |Module boundaries|Often blurred|**Enforced** (public interfaces, no cross-module DB access)|Network boundaries|
@@ -60,7 +60,7 @@ Rules in a modular monolith: modules expose a small API (TypeScript `index.ts` b
 
 ### 🔥🏗️ Q4. Horizontal vs vertical scaling; database scaling
 
-||**Vertical (scale up)**|**Horizontal (scale out)**|
+| |**Vertical (scale up)**|**Horizontal (scale out)**|
 |---|---|---|
 |How|Bigger machine|More machines|
 |Pros|No code change, simple, strong consistency|Near-linear capacity, redundancy|
@@ -94,7 +94,7 @@ Rules in a modular monolith: modules expose a small API (TypeScript `index.ts` b
 
 ### 🔥🏗️ Q6. Synchronous vs asynchronous communication
 
-||**Synchronous** (REST, gRPC, GraphQL)|**Asynchronous** (queues, events, streams)|
+| |**Synchronous** (REST, gRPC, GraphQL)|**Asynchronous** (queues, events, streams)|
 |---|---|---|
 |Coupling|**Temporal coupling**: both must be up|Decoupled in time|
 |Latency/UX|Immediate response|Eventual; need status/notification channel|

@@ -65,7 +65,7 @@ _Idempotent_ = N identical requests have the same **server-side effect** as one 
 
 ### 🔥 Q5. HTTP versions compared
 
-|HTTP/1.1|HTTP/2|HTTP/3|
+| |HTTP/1.1|HTTP/2|HTTP/3|
 |---|---|---|---|
 |Transport|TCP|TCP (+TLS in practice)|**QUIC over UDP** (TLS 1.3 built in)|
 |Framing|Text|**Binary frames, streams multiplexed on one connection**|Binary, multiplexed streams|
@@ -96,7 +96,7 @@ _Idempotent_ = N identical requests have the same **server-side effect** as one 
 
 ### 🔥 Q8. Session-based auth vs JWT
 
-|**Server-side session**|**JWT (stateless token)**|
+| |**Server-side session**|**JWT (stateless token)**|
 |---|---|---|
 |State|Session ID in cookie → server looks up store (Redis)|Claims inside signed token; server verifies signature|
 |Revocation|**Easy** (delete session)|Hard (needs denylist, short TTL, or token versioning)|
@@ -299,7 +299,7 @@ app.use(cors({
 
 ### 🔥 Q16. Offset vs cursor (keyset) pagination
 
-||Offset/limit|Cursor/keyset|
+| |Offset/limit|Cursor/keyset|
 |---|---|---|
 |Query|`LIMIT 20 OFFSET 100000`|`WHERE (created_at, id) < ($1, $2) ORDER BY created_at DESC, id DESC LIMIT 20`|
 |Performance|**O(offset)**: DB scans and discards rows|**O(log n)** with index, constant at depth|
@@ -366,7 +366,7 @@ flowchart LR
 
 **Koa/Fastify comparison**
 
-|Express|Koa|Fastify|
+| |Express|Koa|Fastify|
 |---|---|---|---|
 |Middleware style|`next()` callback|`async (ctx, next)` onion model (`await next()` allows post-processing)|Hooks (`onRequest`, `preHandler`, `onSend`...) + plugins/encapsulation|
 |Validation/serialization|external|external|**built-in JSON-Schema**, fast serialization|
@@ -438,7 +438,7 @@ async function idempotent(req, res, next) {
 
 ### 🔥 Q19. Compare real-time transports
 
-||**Short polling**|**Long polling**|**SSE**|**WebSocket**|
+| |**Short polling**|**Long polling**|**SSE**|**WebSocket**|
 |---|---|---|---|---|
 |Direction|client→server pulls|client pulls, server holds|**server→client** only|**full duplex**|
 |Protocol|HTTP|HTTP|HTTP (`text/event-stream`)|Upgrade from HTTP to WS (own framing)|
