@@ -1,0 +1,61 @@
+
+👉 git init  
+→ Initializes a new Git repository on the local machine.  
+   Note: Git must be installed prior to running this command.
+
+👉 git status  
+→ Displays the current state of the working directory and staging area.  
+   It shows which changes have been staged, which haven’t, and which files are not being tracked by Git.
+
+👉 git add <FILE_PATH>  
+→ Adds the specified file to the staging area, preparing it to be committed in the next snapshot.  
+   Replace <FILE_PATH> with the actual path of the file you want to stage.
+
+👉 git commit -m "<MESSAGE>"  
+→ Creates a new commit with the changes staged, along with a descriptive message.  
+   Replace <MESSAGE> with a meaningful description of the changes made.
+
+👉 git log  
+→ Displays the commit history of the repository, showing details such as commit IDs, authors, dates, and commit messages in reverse chronological order.
+
+👉 git log --oneline  
+→ Shows a simplified, one-line summary of each commit in the history.  
+   Useful for quickly viewing commit messages and their short SHA IDs.
+
+👉 git revert <COMMIT_ID>  
+→ Creates a new commit that reverses the changes made by the specified commit.  
+   This is a safe way to undo changes without altering the project's commit history.
+
+👉 git cherry-pick -n <COMMIT_ID>  
+→ Applies the changes from the specified commit to your working directory **without committing them immediately**.  
+   This allows you to review or modify the changes before making a commit.
+
+👉 git restore --source <COMMIT_ID> <FILE>  
+→ Restores the specified file to its state in the given commit, without affecting the commit history.  
+   Useful for undoing changes in a specific file by retrieving its version from an earlier commit.
+
+👉 git reset --soft <COMMIT_ID>  
+→ Moves the HEAD to the specified commit, but keeps all changes staged.  
+   Useful when you want to undo commits but keep your changes ready for a new commit.
+
+👉 git reset --mixed <COMMIT_ID> (default)  
+→ Moves the HEAD to the specified commit and unstages any changes.  
+   The changes remain in the working directory, allowing you to review or modify them before re-staging.
+
+👉 git reset --hard <COMMIT_ID>  
+→ Moves the HEAD to the specified commit and completely discards all staged and working directory changes.  
+   ⚠️ This is destructive and cannot be undone easily — use with caution.
+
+👉 git remote add <NAME> <URL>  
+→ Adds a new remote repository reference with the given name and URL.  
+   This allows you to connect your local repository to a remote (e.g., on GitHub or GitLab) for pushing and pulling code.  
+   Replace <NAME> (commonly 'origin') and <URL> with the appropriate values.
+
+👉 git branch <NEW_BRANCH_NAME>
+→ Creates a new branch based on the current branch's latest commit.
+
+👉 git checkout <BRANCH_NAME> (or) git switch <BRANCH_NAME>
+→ Moves to the specified branch if it already exists.
+
+👉 git push --set-upstream <NAME> <NEW_BRANCH_NAME>
+→ Pushes the local branch <NEW_BRANCH_NAME> to the remote named <NAME> and sets it as the upstream branch.
